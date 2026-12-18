@@ -24,13 +24,13 @@ describe('Composer model probe', () => {
   const directory = {
     getSnapshot: () => state,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener) },
-  } as QoderProbeControlProps['directory']
+  } as unknown as QoderProbeControlProps['directory']
   const t: QoderProbeControlProps['t'] = (key, params = {}) =>
     Object.entries(params).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), en[key] as string)
 
   function select(nextProvider: string, nextModel: string) {
     model = nextModel
-    state = { current: { provider: nextProvider, model: nextModel }, status: 'ready', groups: [], failures: [], error: null, routable: true }
+    state = { current: { provider: nextProvider, model: nextModel }, status: 'ready', pending: null, groups: [], failures: [], error: null, routable: true }
     listeners.forEach(listener => listener())
   }
 

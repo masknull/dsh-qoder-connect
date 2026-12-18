@@ -85,8 +85,8 @@ Enable daily automatic check-in in the settings card and set each variant's own 
 
 Prerequisites:
 
-- DSH core `0.2.1-rc.1` or newer (this plugin peers on the `@deepseek-ai/*` `>=0.2.1-rc.1` line);
-- Node.js `^22.19.0 || >=24.0.0` (per `package.json` engines);
+- DSH core `0.3.0-rc.1` or newer (this plugin peers on the `@deepseek-ai/*` `>=0.3.0-rc.1` line);
+- Node.js `^24.22.3 || >=26.13.1` (per `package.json` engines);
 - your own Qoder account and at least one Personal Access Token.
 
 ```sh
@@ -98,6 +98,15 @@ dsh plugin --profile web add dsh-qoder-connect
 
 Swap the `--profile` value for the profile you use (`web` / `desktop` / `tui`, e.g. `dsh plugin --profile desktop add dsh-qoder-connect`) — data stays inside that profile, so web / desktop / tui never collide. On a terminal-only profile (TUI) there is no browser card: manage the PAT and check status through the bundled CLI instead; the settings card and sidebar widgets require Web or Desktop.
 
+> **DSH older than `0.3.0-rc.1`?** Use **[v0.2.16](https://github.com/masknull/dsh-qoder-connect/releases/tag/v0.2.16)** instead — the last release on the 0.2.x line (DSH ≥ `0.2.1-rc.1`):
+>
+> ```sh
+> # From GitHub (recommended, pin the tag)
+> dsh plugin --profile web add github:masknull/dsh-qoder-connect#v0.2.16
+> # Or from npm
+> dsh plugin --profile web add dsh-qoder-connect@0.2.16
+> ```
+>
 > **DSH older than `0.2.1-rc.1`?** Use **[v0.2.5](https://github.com/masknull/dsh-qoder-connect/releases/tag/v0.2.5)** instead — the last release on the 0.1.7 line (DSH ≥ `0.1.7-rc.1`):
 >
 > ```sh

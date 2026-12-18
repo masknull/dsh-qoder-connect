@@ -14,7 +14,7 @@ export type QueueHintSession = HintSession
  */
 export function createQueueHint(options: {
   sessionId: string | undefined
-  purpose?: GenerateOptions['purpose']
+  purpose?: GenerateOptions<string>['purpose']
   displayName: string
   resolveSession: (id: string) => QueueHintSession | undefined
   onDiag?: (message: string) => void

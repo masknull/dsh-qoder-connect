@@ -4,12 +4,12 @@
  * @module dsh-provider-qoder/qoder/errors
  */
 
-import { LlmError, ProviderRequestId, type LlmErrorOptions } from '@deepseek-ai/dsh-llm'
+import { LlmError, ProviderRequestId, type BuiltinLlmFailureCode, type LlmErrorOptions } from '@deepseek-ai/dsh-llm'
 import { qoderResultCode } from './codes.ts'
 
 export class QoderLlmError extends LlmError {
   constructor(message: string, code: string = 'UNKNOWN_ERROR', options?: LlmErrorOptions) {
-    super(message, code, options)
+    super(message, code as BuiltinLlmFailureCode, options)
   }
 }
 

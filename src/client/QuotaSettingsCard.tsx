@@ -11,7 +11,7 @@
 import { useSyncExternalStore, useState, useEffect, useCallback } from 'react'
 import type { CSSProperties } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
+import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { QoderSettingsKey } from './locales.ts'
 import { isQoderWebStatus } from './status-document.ts'
 import { noteQuotaSignIn, onQuotaSettingsChange, quotaSignInState, quotaStatus, variantOfStatusPath } from './quota-settings-store.ts'

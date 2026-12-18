@@ -47,8 +47,12 @@ export const QODER_RETRY_MAX_DELAY_MS = 60_000
  */
 const REQUEST_IMAGE_BUDGETS = {
   maxRequestImageBytes: 20_971_520,
+  maxRequestImages: 50,
+  imageOffloadCountQuantum: 10,
+  requestImageBudgetCount: 20,
   requestImagePixelBudget: 4_194_304,
   requestImageMaxBytes: 1_048_576,
+  maxImageBytes: 1_048_576,
 } as const
 
 /**
@@ -473,12 +477,35 @@ class QoderPiAiAdapter extends PiAiAdapter {
     const inherited = (Object.getPrototypeOf(QoderPiAiAdapter.prototype) as {
       imageRequestTarget?: (provider: string, model: string, image: ImageAttachmentRef) => ImageRequestTarget
     }).imageRequestTarget
-    if (typeof inherited === 'function') return inherited.call(this, provider, model, image)
+    if (typeof inherited === 'function') {
+      const res = inherited.call(this, provider, model, image) as ImageRequestTarget & {
+        maxImageBytes?: number
+        imageTargetBytes?: number
+        maxBytes?: number
+      }
+      const validMax = typeof res.maxImageBytes === 'number' && Number.isInteger(res.maxImageBytes) && res.maxImageBytes > 0
+      const validTarget = typeof res.imageTargetBytes === 'number' && Number.isInteger(res.imageTargetBytes) && res.imageTargetBytes > 0
+      if (validMax && validTarget) return res
+      const fallbackBytes = typeof res.maxBytes === 'number' && Number.isInteger(res.maxBytes) && res.maxBytes > 0
+        ? res.maxBytes
+        : REQUEST_IMAGE_BUDGETS.maxImageBytes
+      return {
+        ...res,
+        maxImageBytes: validMax ? res.maxImageBytes : fallbackBytes,
+        imageTargetBytes: validTarget ? res.imageTargetBytes : fallbackBytes,
+      } as ImageRequestTarget
+    }
     const { width, height } = requestImageDimensions(
       image.width,
       image.height,
       REQUEST_IMAGE_BUDGETS.requestImagePixelBudget,
     )
-    return { width, height, maxBytes: REQUEST_IMAGE_BUDGETS.requestImageMaxBytes }
+    return {
+      width,
+      height,
+      maxImageBytes: REQUEST_IMAGE_BUDGETS.maxImageBytes,
+      imageTargetBytes: REQUEST_IMAGE_BUDGETS.maxImageBytes,
+      maxBytes: REQUEST_IMAGE_BUDGETS.requestImageMaxBytes,
+    } as ImageRequestTarget
   }
 }

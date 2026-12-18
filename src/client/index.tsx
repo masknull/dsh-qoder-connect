@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
+import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 // The settings domain base owns the `settings.section` slot contract. Imported
 // for its TYPES only, which keeps this bundle free of a runtime dependency on
 // the settings package.

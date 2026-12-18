@@ -121,11 +121,14 @@ async function resolveImagePart(
       sourceHeight,
       attachments.imageLimits.maxImagePixels,
     )
+    const limitBytes = attachments.imageLimits.maxImageBytes
     image = await attachments.readImageRequest(block.attachment, {
       width: projected.width,
       height: projected.height,
-      maxBytes: attachments.imageLimits.maxImageBytes,
-    }, signal)
+      maxImageBytes: limitBytes,
+      imageTargetBytes: limitBytes,
+      maxBytes: limitBytes,
+    } as Parameters<typeof attachments.readImageRequest>[1], signal)
   } catch (error) {
     if (signal?.aborted) throw new QoderLlmError('Qoder image preparation was aborted.', 'ABORTED', { cause: error })
     if (error instanceof QoderLlmError) throw error

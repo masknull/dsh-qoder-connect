@@ -163,7 +163,7 @@ describe('queue session attribution across the request pipeline', () => {
     await shim.ready
     const { adapter } = createQoderAdapter({ store, catalog, shim })
     const prepared = await adapter.prepareCall('qoder', 'queue-model')
-    const title: GenerateOptions = { ...request('session-A', controllers[1]!.signal), purpose: 'session-title' }
+    const title = { ...request('session-A', controllers[1]!.signal), purpose: 'session-title' } as unknown as GenerateOptions
     await Promise.allSettled([
       collect(adapter.stream(request('session-A', controllers[0]!.signal))),
       collect(titleEntry === 'direct' ? adapter.stream(title) : prepared.stream(title)),

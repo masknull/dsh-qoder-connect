@@ -450,19 +450,24 @@ describe('Qoder Host settings integration', () => {
     expect(rejected.status).toBe(400)
 
     // The poll floor is the schema's, not the card's: the instance validates and applies defaults.
+    // schemastery 3.20+ returns volatile fields as `{ get(): T }` references; unwrap if volatile.
+    const unwrap = (v: unknown): unknown =>
+      v !== null && typeof v === 'object' && typeof (v as { get?: unknown }).get === 'function'
+        ? (v as { get: () => unknown }).get()
+        : v
     expect(Qoder.QUOTA_POLL_DEFAULT_MS).toBe(300_000)
     expect(Qoder.QUOTA_POLL_MIN_MS).toBe(60_000)
-    expect(Qoder.Config({})).toMatchObject({ quotaPollMs: Qoder.QUOTA_POLL_DEFAULT_MS })
+    expect(unwrap(Qoder.Config({}).quotaPollMs)).toBe(Qoder.QUOTA_POLL_DEFAULT_MS)
     expect(() => Qoder.Config({ quotaPollMs: 1_000 })).toThrow()
-    expect(Qoder.Config({ quotaPollMs: Qoder.QUOTA_POLL_MIN_MS })).toMatchObject({ quotaPollMs: Qoder.QUOTA_POLL_MIN_MS })
+    expect(unwrap(Qoder.Config({ quotaPollMs: Qoder.QUOTA_POLL_MIN_MS }).quotaPollMs)).toBe(Qoder.QUOTA_POLL_MIN_MS)
 
     // The check-in floor is the schema's too: 10:00 UTC+8 is when the benefit opens, so an earlier moment is refused.
     expect(() => Qoder.Config({ checkInMinuteCN: 599 })).toThrow()
     expect(() => Qoder.Config({ checkInMinuteCN: 0 })).toThrow()
     expect(() => Qoder.Config({ checkInMinuteGlobal: 540 })).toThrow()
     expect(() => Qoder.Config({ checkInMinuteCN: 1440 })).toThrow()
-    expect(Qoder.Config({ checkInMinuteCN: 600 })).toMatchObject({ checkInMinuteCN: 600 })
-    expect(Qoder.Config({ checkInMinuteCN: 870 })).toMatchObject({ checkInMinuteCN: 870 })
+    expect(unwrap(Qoder.Config({ checkInMinuteCN: 600 }).checkInMinuteCN)).toBe(600)
+    expect(unwrap(Qoder.Config({ checkInMinuteCN: 870 }).checkInMinuteCN)).toBe(870)
   })
 
   it('defaults its model rows to the live-catalog shape the stores fingerprint', async () => {

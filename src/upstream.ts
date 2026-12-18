@@ -410,9 +410,9 @@ async function toGenerateOptions(
     attachments: Pick<AttachmentStore, 'saveImage'> | undefined
     signal?: AbortSignal | undefined
     sessionId?: string | undefined
-    purpose?: GenerateOptions['purpose']
+    purpose?: GenerateOptions<string>['purpose']
   },
-): Promise<GenerateOptions> {
+): Promise<GenerateOptions<string>> {
   let parsed: unknown
   try {
     parsed = JSON.parse(bodyJson)
@@ -872,10 +872,10 @@ export class QoderUpstreamClient {
     bodyJson: string,
     signal?: AbortSignal,
     sessionId?: string,
-    purpose?: GenerateOptions['purpose'],
+    purpose?: GenerateOptions<string>['purpose'],
     turn?: QoderTurnIdentity,
   ): Promise<QoderChatResult> {
-    let options: GenerateOptions
+    let options: GenerateOptions<string>
     try {
       options = await toGenerateOptions(bodyJson, {
         providerId: this.providerId,
@@ -899,7 +899,7 @@ export class QoderUpstreamClient {
     const encoder = new ChunkEncoder(options.model)
     let iterator: AsyncIterator<StreamChunk>
     try {
-      iterator = this.transport.stream(options, this.catalogModelFor(options.model), turn)[Symbol.asyncIterator]()
+      iterator = this.transport.stream(options as unknown as GenerateOptions, this.catalogModelFor(options.model), turn)[Symbol.asyncIterator]()
     } catch (error) {
       return failureResult(error)
     }

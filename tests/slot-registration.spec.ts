@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
+import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots/src/client/index.ts'
 import { QODER_CARD_VARIANTS } from '../src/client/QoderPluginCard.tsx'
 
 /**

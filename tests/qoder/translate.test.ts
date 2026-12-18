@@ -234,13 +234,19 @@ test('image requests pass the DSH >= 0.1.6-alpha.1 width/height/maxBytes target'
     source: { kind: 'user' },
   })
   await validateAndTranslateMessages([message], undefined, imageAttachments(target => { seen = target }))
-  assert.deepEqual(seen, { width: 1, height: 1, maxBytes: 5 * 1024 * 1024 })
+  assert.deepEqual(seen, {
+    width: 1,
+    height: 1,
+    maxImageBytes: 5 * 1024 * 1024,
+    imageTargetBytes: 5 * 1024 * 1024,
+    maxBytes: 5 * 1024 * 1024,
+  })
 })
 
 test('image target projects the pixel budget into aspect-preserving dimensions', async () => {
   // 4000x3000 = 12M pixels against the 4M budget: scale = sqrt(4M/12M).
   const bigRef = { ...imageRef, width: 4000, height: 3000 }
-  let seen: { width: number; height: number; maxBytes: number } | undefined
+  let seen: { width: number; height: number; maxImageBytes: number; imageTargetBytes: number; maxBytes: number } | undefined
   const message = createUserMessage({
     content: [{ type: 'image', attachment: bigRef }],
     source: { kind: 'user' },
@@ -249,7 +255,13 @@ test('image target projects the pixel budget into aspect-preserving dimensions',
   attachments.imageLimits = { ...attachments.imageLimits, maxImagePixels: 4_000_000 }
   await validateAndTranslateMessages([message], undefined, attachments)
   assert.ok(seen !== undefined)
-  assert.deepEqual(seen, { width: 2309, height: 1732, maxBytes: 5 * 1024 * 1024 })
+  assert.deepEqual(seen, {
+    width: 2309,
+    height: 1732,
+    maxImageBytes: 5 * 1024 * 1024,
+    imageTargetBytes: 5 * 1024 * 1024,
+    maxBytes: 5 * 1024 * 1024,
+  })
   assert.ok(seen.width * seen.height <= 4_000_000)
 })
 

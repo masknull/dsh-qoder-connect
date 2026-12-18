@@ -11,7 +11,7 @@ export const QODER_TURN_HEADER = 'x-dsh-qoder-turn'
 
 /** Per-call attribution kept alive until its HTTP headers are built. */
 interface CallAttribution {
-  purpose: GenerateOptions['purpose']
+  purpose: GenerateOptions<string>['purpose']
   turn: QoderTurnIdentity | undefined
 }
 
@@ -22,7 +22,7 @@ const callAttribution = new AsyncLocalStorage<CallAttribution>()
 
 /** Bind each iterator operation, including lazy dispatch and cancellation. */
 export async function* withQoderRequestPurpose<T>(
-  purpose: GenerateOptions['purpose'],
+  purpose: GenerateOptions<string>['purpose'],
   stream: AsyncIterable<T>,
   turn?: QoderTurnIdentity,
 ): AsyncGenerator<T> {
@@ -80,7 +80,7 @@ export function readQoderSessionHeader(value: string | string[] | undefined): st
 }
 
 /** Only host-declared auxiliary purposes may influence the hint's visibility. */
-export function readQoderPurposeHeader(value: string | string[] | undefined): GenerateOptions['purpose'] {
+export function readQoderPurposeHeader(value: string | string[] | undefined): GenerateOptions<string>['purpose'] {
   return value === 'session-title' || value === 'compaction' ? value : undefined
 }
 
