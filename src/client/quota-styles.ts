@@ -28,13 +28,10 @@ export function injectQuotaCss(): () => void {
 /** The quota panel stylesheet. */
 export const QUOTA_CSS = `
 /* ------------------------------------------------- sidebar footer card */
-/* The shell's foot area renders this list ABOVE the Settings seat. The shell
-   supplies no chrome: the entry is the button. Deliberately quiet — a surface
-   The shell lays the sidebar footer as a flex row, so it overflows the column.
-   Force a column, anchored to "_footArea" because "footerActions" is also used
-   by the ask-user-question dialog; same rule commandcode ships, idempotent when
-   both are installed. */
-[class*="_footArea"] [class*="_footerActions"]{flex-direction:column}
+/* Scope column layout to footers rendering a Qoder quota card or rail button,
+   and force nowrap so other plugins' flex-wrap rules cannot push sibling buttons
+   out of the sidebar clip boundary. */
+[class*="_footArea"] > [class*="_footerActions"]:has(.qdp-foot,.qdp-railButton){flex-flow:column nowrap}
 .qdp-foot{box-sizing:border-box;flex:0 0 auto;width:100%;min-width:0;font:inherit;color:var(--dsw-alias-label-secondary);text-align:left;cursor:pointer;background:0 0;border:1px solid transparent;border-radius:10px;flex-direction:column;gap:6px;margin:0 0 4px;padding:8px;display:flex}
 .qdp-foot:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}
 .qdp-foot:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
