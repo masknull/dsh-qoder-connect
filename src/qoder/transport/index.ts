@@ -45,7 +45,8 @@ export interface QoderTransportOptions {
   fetch?: typeof fetch
   logger?: QoderLogger
   streamIdleTimeoutMs?: number
-  responseHeaderTimeoutMs?: number
+  /** Response header timeout in ms; a getter is read per call so settings apply live. */
+  responseHeaderTimeoutMs?: number | (() => number)
   metadataTimeoutMs?: number
   resolveMachineId?: () => string
   attachments?: Pick<AttachmentStore, 'imageLimits' | 'readImageRequest'>

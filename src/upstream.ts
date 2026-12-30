@@ -88,6 +88,11 @@ export type QoderChatResult =
      * honors. Dropped here, the host can only fall back to its own backoff.
      */
     retryAfterMs?: number
+    /**
+     * Set when a timeout originated locally (e.g. response header timeout,
+     * stream idle timeout, or transport drop) without an upstream HTTP status.
+     */
+    local?: true
   }
 
 /** Provenance of the last successful catalog fetch. */
@@ -166,6 +171,7 @@ export function classifyUpstreamError(status: number, body: string): UpstreamErr
   // A documented request/policy code is the same shape: Qoder can name 406/80411
   // while answering 401/403, which the status arm would read as a dead credential.
   if (documented?.family === 'request') return 'client'
+  if (documented?.code === '10408') return 'timeout'
   if (status === 402) return 'quota_exceeded'
   if (status === 429) return 'soft_rate'
   if (status === 401 || status === 403) return 'auth'
@@ -212,16 +218,17 @@ export function kindFromQoderFailure(failure: { code: string; status?: number | 
   if (failure.code.startsWith('INVALID_') || failure.code.startsWith('UNSUPPORTED_') || failure.code === 'ATTACHMENT') {
     return 'client'
   }
-  if (failure.code === 'AUTH' || failure.status === 401 || failure.status === 403) return 'auth'
-  if (failure.status === 429) return 'soft_rate'
   // A timeout keeps its own kind so the shim can answer 408: pi-ai reads a 5xx
-  // number as SERVER before it ever tests for a timeout.
+  // number as SERVER before it ever tests for a timeout. Tested before the 401/403
+  // status arm because Qoder can wrap code 10408 inside a 401/403 response.
   if (failure.code === 'TIMEOUT') return 'timeout'
   // TRANSPORT means the request never got a response: a dropped connection, a
   // stalled TLS handshake, a DNS failure. The upstream never answered, so the shim
   // must not claim it did. 408 keeps the host retrying, and keeps the card from
   // reading a local outage as a server fault.
   if (failure.code === 'TRANSPORT') return 'timeout'
+  if (failure.code === 'AUTH' || failure.status === 401 || failure.status === 403) return 'auth'
+  if (failure.status === 429) return 'soft_rate'
   // SERVER, EMPTY_RESPONSE, MALFORMED_RESPONSE, PROVIDER_ERROR, and anything
   // unrecognized: a server-side condition.
   return 'server'
@@ -700,10 +707,16 @@ function failureResult(error: unknown): QoderChatResult {
   }
   if (error instanceof LlmError) {
     const kind = kindFromQoderFailure(error.failure)
-    const status = typeof error.failure.status === 'number' && error.failure.status >= 100 && error.failure.status <= 599
-      ? error.failure.status
-      : KIND_STATUS[kind]
-    return { ok: false, status, kind, message: error.failure.message, ...retryHintOf(error.failure.providerRetryAfterMs) }
+    const hasUpstreamStatus = typeof error.failure.status === 'number' && error.failure.status >= 100 && error.failure.status <= 599
+    const status = hasUpstreamStatus ? error.failure.status! : KIND_STATUS[kind]
+    return {
+      ok: false,
+      status,
+      kind,
+      message: error.failure.message,
+      ...kind === 'timeout' && !hasUpstreamStatus ? { local: true as const } : {},
+      ...retryHintOf(error.failure.providerRetryAfterMs),
+    }
   }
   return { ok: false, status: 502, kind: 'server', message: String(error) }
 }
@@ -915,11 +928,13 @@ export class QoderUpstreamClient {
         if (earlyFailure !== undefined) {
           await iterator.return?.()
           const kind = kindFromQoderFailure(earlyFailure)
+          const hasUpstreamStatus = typeof earlyFailure.status === 'number' && earlyFailure.status >= 100 && earlyFailure.status <= 599
           return {
             ok: false,
-            status: earlyFailure.status ?? KIND_STATUS[kind],
+            status: hasUpstreamStatus ? earlyFailure.status! : KIND_STATUS[kind],
             kind,
             message: earlyFailure.message,
+            ...kind === 'timeout' && !hasUpstreamStatus ? { local: true as const } : {},
             ...retryHintOf(earlyFailure.providerRetryAfterMs),
           }
         }

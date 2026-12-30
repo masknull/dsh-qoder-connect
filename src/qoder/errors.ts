@@ -48,14 +48,17 @@ export function qoderQueueSignal(body: string | undefined): QoderQueueSignal | u
 }
 
 /**
- * Replaces status digits with a neutral word so a throttle or quota answer is
- * not read as a dead credential (`401`/`403` in text outrank structured codes).
+ * Replaces status digits with a neutral word so a throttle, quota, or timeout
+ * answer is not misread by downstream text classifiers (`401`/`403` outrank
+ * structured codes, and `5xx` outranks `timeout`).
  *
  * @param message - the message to neutralize.
  * @param replacement - the neutral word substituted for the digits.
+ * @param includeServerDigits - also neutralize `5xx` digits (used for timeout answers).
  */
-function deauthorizeDigits(message: string, replacement = 'throttled'): string {
-  return message.replace(/\b(?:401|403)\b/gu, replacement)
+function deauthorizeDigits(message: string, replacement = 'throttled', includeServerDigits = false): string {
+  const pattern = includeServerDigits ? /\b(?:401|403|5\d\d)\b/gu : /\b(?:401|403)\b/gu
+  return message.replace(pattern, replacement)
 }
 
 /** Maps an HTTP response and optional body to a `QoderLlmError`, preferring body signals over status. */
@@ -100,6 +103,16 @@ export function qoderHttpError(
       ...requestId === undefined ? {} : { requestId },
     })
   }
+  // Qoder's documented timeout code (10408) can arrive wrapped in 401/403/5xx
+  // responses or SSE envelopes; classify as TIMEOUT and strip digits that pi-ai
+  // would match as AUTH or SERVER ahead of timeout.
+  if (documented?.code === '10408') {
+    return new QoderLlmError(deauthorizeDigits(message, 'timed out', true), 'TIMEOUT', {
+      status,
+      ...headerRetryAfterMs === undefined ? {} : { providerRetryAfterMs: headerRetryAfterMs },
+      ...requestId === undefined ? {} : { requestId },
+    })
+  }
   const code = status === 401 || status === 403
     ? 'AUTH'
     : status === 408
@@ -111,7 +124,8 @@ export function qoderHttpError(
           : status >= 400 && status <= 499
             ? 'INVALID_REQUEST'
             : 'PROVIDER_ERROR'
-  return new QoderLlmError(message, code, {
+  const safeMessage = code === 'TIMEOUT' ? deauthorizeDigits(message, 'timed out', true) : message
+  return new QoderLlmError(safeMessage, code, {
     status,
     ...headerRetryAfterMs === undefined ? {} : { providerRetryAfterMs: headerRetryAfterMs },
     ...requestId === undefined ? {} : { requestId },
@@ -129,10 +143,11 @@ export function qoderRequestId(headers?: Pick<Headers, 'get'>): ReturnType<typeo
 
 /**
  * Codes that keep an upstream 401/403 status without being credential
- * rejections: the queue answer and a spent usage window, neither fixable by a
- * fresh job token, so healing them would waste the exchange and the retry.
+ * rejections: the queue answer, a spent usage window, and upstream 10408
+ * timeouts are not fixable by a fresh job token, so healing them would waste
+ * the exchange and the retry.
  */
-const NON_AUTH_STATUS_CODES: readonly string[] = ['RATE_LIMIT', 'QUOTA', 'ACCOUNT_QUOTA']
+const NON_AUTH_STATUS_CODES: readonly string[] = ['RATE_LIMIT', 'QUOTA', 'ACCOUNT_QUOTA', 'TIMEOUT']
 
 /**
  * Whether this failure is an upstream authorization rejection worth one re-auth

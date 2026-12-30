@@ -37,7 +37,7 @@ export class DefaultQoderTransport implements QoderTransport {
   private readonly fetchImpl: typeof fetch
   private readonly logger: QoderLogger | undefined
   private readonly streamIdleTimeoutMs: number
-  private readonly responseHeaderTimeoutMs: number
+  private readonly responseHeaderTimeoutMs: number | (() => number)
   private readonly metadataTimeoutMs: number | undefined
   private readonly auth: QoderAuthService
   private readonly usage: QoderUsageReader
@@ -211,7 +211,9 @@ export class DefaultQoderTransport implements QoderTransport {
       fetch: this.fetchImpl,
       logger: this.logger,
       region: this.region,
-      responseHeaderTimeoutMs: this.responseHeaderTimeoutMs,
+      responseHeaderTimeoutMs: typeof this.responseHeaderTimeoutMs === 'function'
+        ? this.responseHeaderTimeoutMs()
+        : this.responseHeaderTimeoutMs,
       streamIdleTimeoutMs: this.streamIdleTimeoutMs,
       ...onQueueWait === undefined ? {} : { onQueueWait },
       ...onNotice === undefined ? {} : { onNotice },

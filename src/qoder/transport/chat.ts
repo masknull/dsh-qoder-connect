@@ -507,11 +507,18 @@ export async function* streamQoderChat(
       if (options.signal?.aborted) throw aborted('Request was aborted.')
       const elapsedMs = Math.round(performance.now() - startedAt)
       if (headerTimedOut) {
-        const failure = new QoderLlmError('Qoder model request exceeded its response header timeout.', 'TIMEOUT')
+        const timeoutMs = dependencies.responseHeaderTimeoutMs
+        const timeoutLabel = timeoutMs >= 1000 && timeoutMs % 1000 === 0
+          ? `${timeoutMs / 1000}s`
+          : `${timeoutMs}ms`
+        const failure = new QoderLlmError(
+          `Local wait for Qoder response headers timed out after ${timeoutLabel} (no HTTP response received from upstream).`,
+          'TIMEOUT',
+        )
         dependencies.logger?.error?.('[Qoder Stream] Request failed', redactLogValue(failure), {
           phase: 'header',
           elapsedMs,
-          timeoutMs: dependencies.responseHeaderTimeoutMs,
+          timeoutMs,
         })
         throw failure
       }

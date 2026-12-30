@@ -476,7 +476,10 @@ export function createQoderShim(options: QoderShimOptions): QoderShim {
       // the message text, so quoting an upstream 403 here would report a queue
       // answer as a credential failure. The real status travels in the status line
       // (fast failures) or in the structured `code` (once the head is committed).
-      const message = `${providerId} upstream ${result.kind} (http ${KIND_STATUS[result.kind]}): ${result.message.slice(0, 400)}`
+      const prefix = result.local === true
+        ? `${providerId} local ${result.kind}`
+        : `${providerId} upstream ${result.kind} (http ${KIND_STATUS[result.kind]})`
+      const message = `${prefix}: ${result.message.slice(0, 400)}`
       if (!res.headersSent) {
         writeOpenAIError(res, KIND_STATUS[result.kind], result.kind, message, result.retryAfterMs)
         return

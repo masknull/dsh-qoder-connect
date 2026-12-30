@@ -237,6 +237,8 @@ export interface Config {
   queueWait?: boolean
   /** Upper bound of that wait, in seconds (10–3600). */
   queueWaitSeconds?: number
+  /** Local timeout waiting for Qoder's initial HTTP response headers, in seconds (default 120, min 10). */
+  responseHeaderTimeoutSeconds?: number
 }
 
 /**
@@ -344,6 +346,13 @@ const QUEUE_WAIT_SECONDS_FIELD = volatileField(z.number()
   .min(QUEUE_WAIT_SECONDS_MIN)
   .description('How long the plugin may wait in the model queue, in seconds; each poll still waits the pace Qoder reports'))
 
+export const RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT = 120
+export const RESPONSE_HEADER_TIMEOUT_SECONDS_MIN = 10
+const RESPONSE_HEADER_TIMEOUT_SECONDS_FIELD = volatileField(z.number()
+  .default(RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT)
+  .min(RESPONSE_HEADER_TIMEOUT_SECONDS_MIN)
+  .description('Local timeout waiting for Qoder to return the initial HTTP response headers, in seconds'))
+
 export const Config: z<Config> = z.object({
   probeConsent: PROBE_CONSENT_FIELD,
   useMaximumContextWindow: MAXIMUM_CONTEXT_WINDOW_FIELD,
@@ -364,6 +373,7 @@ export const Config: z<Config> = z.object({
   quotaPollMs: QUOTA_POLL_FIELD,
   queueWait: QUEUE_WAIT_FIELD,
   queueWaitSeconds: QUEUE_WAIT_SECONDS_FIELD,
+  responseHeaderTimeoutSeconds: RESPONSE_HEADER_TIMEOUT_SECONDS_FIELD,
 })
 
 /**
@@ -393,6 +403,7 @@ export const QUOTA_SECTION_KEYS = [
   'quotaPollMs',
   'queueWait',
   'queueWaitSeconds',
+  'responseHeaderTimeoutSeconds',
 ] as const satisfies readonly (keyof Config)[]
 
 /** Every declared configuration field, in the order the sections are merged. */
@@ -594,6 +605,10 @@ function createVariantRuntime(
     QUEUE_WAIT_SECONDS_MIN * 1_000,
     (current().queueWaitSeconds ?? QUEUE_WAIT_SECONDS_DEFAULT) * 1_000,
   )
+  const configuredResponseHeaderTimeoutMs = (): number => Math.max(
+    RESPONSE_HEADER_TIMEOUT_SECONDS_MIN * 1_000,
+    (current().responseHeaderTimeoutSeconds ?? RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT) * 1_000,
+  )
   const sessionOf = (id: string | undefined): QueueHintSession | undefined =>
     id === undefined ? undefined : (ctx.get('sessions') as { get(id: string): QueueHintSession | undefined } | undefined)?.get(id)
   // A heal row goes only into the request's own session; unattributed prints nothing.
@@ -608,6 +623,7 @@ function createVariantRuntime(
     // The configured wait is the only cap: each poll still waits the upstream's
     // own retryAfterSeconds, and a shorter budget simply ends the wait sooner.
     queueWaitBudgetMs: configuredQueueWaitMs,
+    responseHeaderTimeoutMs: configuredResponseHeaderTimeoutMs,
     // The idle window must not become a second, shorter cap on that wait: a
     // stream-idle window is about a stalled socket, and the configured budget is
     // what bounds a deliberate wait. Every poll round also restarts this clock,
@@ -976,6 +992,7 @@ const DEFAULT_FOR_FIELD: Partial<Record<keyof Config, unknown>> = (() => {
       quotaPollMs: 300_000,
       queueWait: true,
       queueWaitSeconds: QUEUE_WAIT_SECONDS_DEFAULT,
+      responseHeaderTimeoutSeconds: RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT,
     }
   }
   return out
@@ -1099,6 +1116,11 @@ function validateSettingsPatch(patch: Record<string, unknown>): string | undefin
       case 'queueWaitSeconds':
         if (typeof value !== 'number' || !Number.isInteger(value) || value < QUEUE_WAIT_SECONDS_MIN) {
           return `${field} must be an integer of at least ${QUEUE_WAIT_SECONDS_MIN} second`
+        }
+        break
+      case 'responseHeaderTimeoutSeconds':
+        if (typeof value !== 'number' || !Number.isInteger(value) || value < RESPONSE_HEADER_TIMEOUT_SECONDS_MIN) {
+          return `${field} must be an integer of at least ${RESPONSE_HEADER_TIMEOUT_SECONDS_MIN} seconds`
         }
         break
       case 'disabledModels':

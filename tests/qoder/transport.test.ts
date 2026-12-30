@@ -130,8 +130,63 @@ test('QoderTransport separates response-header timeout from stream idle timeout'
   }, (error: Error) => (
     error instanceof QoderLlmError
     && error.code === 'TIMEOUT'
+    && error.failure.status === undefined
     && /response header/u.test(error.message)
+    && /local wait/iu.test(error.message)
+    && !/\b(?:401|403|408|5\d\d)\b/u.test(error.message)
   ))
+})
+
+test('QoderTransport reads responseHeaderTimeoutMs dynamically per call', async () => {
+  let timeoutMs = 5
+  let chatCalls = 0
+  const transport = createQoderTransport({
+    region: 'global',
+    resolvePat: () => Promise.resolve('pt-timeout-dynamic'),
+    resolveMachineId: () => 'machine-test',
+    responseHeaderTimeoutMs: () => timeoutMs,
+    fetch: (async (input: URL | Request, init?: RequestInit): Promise<Response> => {
+      const url = String(input)
+      if (url.includes('/jobToken/exchange')) return new Response(JSON.stringify({ token: 'jt-timeout-dynamic' }))
+      if (url.includes('/userinfo')) return new Response(JSON.stringify({ id: 'user-timeout-dynamic' }))
+      if (url.includes('/agent_chat_generation')) {
+        chatCalls += 1
+        return new Promise<Response>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            const sse = [
+              'data: {"statusCodeValue":200,"body":"{\\"choices\\":[{\\"delta\\":{\\"content\\":\\"ok\\"}}]}"}\n\n',
+              'data: {"statusCodeValue":200,"body":"[DONE]"}\n\n',
+            ].join('')
+            resolve(new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } }))
+          }, 30)
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer)
+            reject(new DOMException('timeout', 'AbortError'))
+          }, { once: true })
+        })
+      }
+      throw new Error(`unexpected URL: ${url}`)
+    }) as typeof fetch,
+  })
+  const request: GenerateOptions = {
+    provider: 'qoder-official',
+    model: 'cmodel',
+    messages: [createUserMessage({ content: [{ type: 'text', text: 'Hello' }], source: { kind: 'user' } })],
+  }
+
+  // First call hits the 5ms local header timeout.
+  await assert.rejects(async () => {
+    for await (const _chunk of transport.stream(request)) continue
+  }, (error: Error) => error instanceof QoderLlmError && error.code === 'TIMEOUT' && /5ms/u.test(error.message))
+
+  // Raising the setting takes effect on the next call without recreating transport.
+  timeoutMs = 500
+  let text = ''
+  for await (const chunk of transport.stream(request)) {
+    if (chunk.type === 'text-delta') text += chunk.text
+  }
+  assert.equal(chatCalls, 2)
+  assert.equal(text, 'ok')
 })
 
 const visionModel = {

@@ -7,7 +7,7 @@ import { logParsedResponse, redactLogPayload, type QoderLogger } from './logging
 import { qoderClientType, qoderIdeVersion, qoderUserAgent } from './wire/cosy.ts'
 
 export const defaultMetadataTimeoutMs = 15_000
-export const defaultResponseHeaderTimeoutMs = 60_000
+export const defaultResponseHeaderTimeoutMs = 120_000
 export const defaultMaxJsonBytes = 2 * 1024 * 1024
 export const defaultMaxErrorBytes = 16 * 1024
 const metadataRetryBaseDelayMs = 200

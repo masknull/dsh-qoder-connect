@@ -209,3 +209,31 @@ test('qoderHttpError reads a documented quota code as QUOTA, not AUTH', () => {
   const prose = qoderHttpError('forbidden', { status: 403 }, '{"code":403,"message":"quota exhausted"}')
   assert.equal(prose.code, 'AUTH')
 })
+
+test('qoderHttpError reads documented timeout code 10408 as TIMEOUT and strips conflicting status digits', () => {
+  const body = JSON.stringify({ code: '10408', message: 'Request timed out' })
+  for (const status of [403, 500] as const) {
+    const error = qoderHttpError(
+      `Qoder service returned upstream error status ${status}: ${body}`,
+      { status },
+      body,
+    )
+    assert.equal(error.code, 'TIMEOUT')
+    assert.equal(error.failure.status, status)
+    assert.equal(isQoderAuthRejection(error), false)
+    assert.doesNotMatch(error.message, /\b(?:401|403|5\d\d)\b/u)
+    assert.match(error.message, /10408/u)
+  }
+
+  // An upstream 408 whose body mentions 500 or 403 still strips those digits so
+  // pi-ai's text classifier cannot misread it as SERVER or AUTH.
+  const wrapped408 = qoderHttpError(
+    'Qoder service returned upstream error status 408: {"upstream":500,"detail":"403"}',
+    { status: 408 },
+    '{"upstream":500,"detail":"403"}',
+  )
+  assert.equal(wrapped408.code, 'TIMEOUT')
+  assert.equal(wrapped408.failure.status, 408)
+  assert.doesNotMatch(wrapped408.message, /\b(?:401|403|5\d\d)\b/u)
+  assert.match(wrapped408.message, /\b408\b/u)
+})

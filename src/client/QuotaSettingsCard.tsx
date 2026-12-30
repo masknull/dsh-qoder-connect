@@ -81,6 +81,7 @@ export interface QuotaSection {
   quotaPollMs?: number
   queueWait?: boolean
   queueWaitSeconds?: number
+  responseHeaderTimeoutSeconds?: number
 }
 
 export type QuotaSettingsCardProps =
@@ -98,6 +99,7 @@ const FIELDS = [
   'quotaPollMs',
   'queueWait',
   'queueWaitSeconds',
+  'responseHeaderTimeoutSeconds',
 ] as const
 type Field = (typeof FIELDS)[number]
 
@@ -108,6 +110,9 @@ const POLL_MIN_MS = 60_000
 /** The queue wait is a budget the user owns; only a floor is mirrored here. */
 const QUEUE_WAIT_SECONDS_DEFAULT = 540
 const QUEUE_WAIT_SECONDS_MIN = 1
+/** Local response-header wait timeout, in seconds (mirrors host schema). */
+const RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT = 120
+const RESPONSE_HEADER_TIMEOUT_SECONDS_MIN = 10
 /** 10:00 UTC+8, the moment the upstream resets the daily campaign. */
 const CHECK_IN_MINUTE_DEFAULT = 600
 /**
@@ -137,6 +142,7 @@ interface QuotaSettingsProjection {
     quotaPollMs: number
     queueWait: boolean
     queueWaitSeconds: number
+    responseHeaderTimeoutSeconds: number
   }
 }
 
@@ -156,6 +162,7 @@ function project(scope: QuotaSettingsScope<QuotaSection> | undefined): QuotaSett
         quotaPollMs: POLL_DEFAULT_MS,
         queueWait: true,
         queueWaitSeconds: QUEUE_WAIT_SECONDS_DEFAULT,
+        responseHeaderTimeoutSeconds: RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT,
       },
     }
   }
@@ -174,6 +181,9 @@ function project(scope: QuotaSettingsScope<QuotaSection> | undefined): QuotaSett
       quotaPollMs: typeof value.quotaPollMs === 'number' ? value.quotaPollMs : POLL_DEFAULT_MS,
       queueWait: value.queueWait !== false,
       queueWaitSeconds: typeof value.queueWaitSeconds === 'number' ? value.queueWaitSeconds : QUEUE_WAIT_SECONDS_DEFAULT,
+      responseHeaderTimeoutSeconds: typeof value.responseHeaderTimeoutSeconds === 'number'
+        ? value.responseHeaderTimeoutSeconds
+        : RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT,
     },
   }
 }
@@ -202,6 +212,7 @@ const UNAVAILABLE: QuotaSettingsProjection = {
     quotaPollMs: POLL_DEFAULT_MS,
     queueWait: true,
     queueWaitSeconds: QUEUE_WAIT_SECONDS_DEFAULT,
+    responseHeaderTimeoutSeconds: RESPONSE_HEADER_TIMEOUT_SECONDS_DEFAULT,
   },
 }
 
@@ -221,7 +232,8 @@ function stableProject(scope: QuotaSettingsScope<QuotaSection> | undefined): Quo
     cachedProjection.values.checkInMinuteGlobal !== next.values.checkInMinuteGlobal ||
     cachedProjection.values.quotaPollMs !== next.values.quotaPollMs ||
     cachedProjection.values.queueWait !== next.values.queueWait ||
-    cachedProjection.values.queueWaitSeconds !== next.values.queueWaitSeconds
+    cachedProjection.values.queueWaitSeconds !== next.values.queueWaitSeconds ||
+    cachedProjection.values.responseHeaderTimeoutSeconds !== next.values.responseHeaderTimeoutSeconds
   ) {
     cachedScope = scope
     cachedProjection = next
@@ -576,6 +588,14 @@ export function QuotaSettingsContent({ t = key => key, scope, signedIn }: QuotaS
         min={QUEUE_WAIT_SECONDS_MIN}
         unit={t('queueWaitUnit')}
         onPick={next => write('queueWaitSeconds', next)}
+      />
+      <NumberRow
+        label={t('responseHeaderTimeoutLabel')}
+        hint={t('responseHeaderTimeoutHint')}
+        value={projection.values.responseHeaderTimeoutSeconds}
+        min={RESPONSE_HEADER_TIMEOUT_SECONDS_MIN}
+        unit={t('queueWaitUnit')}
+        onPick={next => write('responseHeaderTimeoutSeconds', next)}
       />
       {projection.writable === false ? <span style={hintStyle}>{t('quotaSettingsSaveFailed')}</span> : null}
     </div>

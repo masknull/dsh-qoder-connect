@@ -665,6 +665,53 @@ describe('Qoder shim error mapping', () => {
     expect(retryAfterFromMessage(error.message)).toBe(30000)
   })
 
+  it('distinguishes local response-header timeouts from upstream HTTP 408', async () => {
+    const localFast = await startShim(() => ({
+      ok: false,
+      status: 408,
+      kind: 'timeout',
+      local: true,
+      message: 'Local wait for Qoder response headers timed out after 120s (no HTTP response received from upstream).',
+    }))
+    const fastRes = await postChat(localFast)
+    expect(fastRes.status).toBe(408)
+    const fastBody = await fastRes.json() as { error: { type: string, message: string } }
+    expect(fastBody.error.type).toBe('timeout')
+    expect(fastBody.error.message).toContain('qoder local timeout:')
+    expect(fastBody.error.message).not.toContain('(http 408)')
+    expect(fastBody.error.message).not.toMatch(/\b(?:401|403|408|5\d\d)\b/u)
+
+    // Past the grace window the status line is already 200 and the error travels in-band.
+    const localSlow = await startShim(
+      () => new Promise(resolve => setTimeout(() => resolve({
+        ok: false as const,
+        status: 408,
+        kind: 'timeout' as const,
+        local: true as const,
+        message: 'Local wait for Qoder response headers timed out after 500s (no HTTP response received from upstream).',
+      }), 40)),
+      { graceMs: 10 },
+    )
+    const slowErr = parseStreamError(await (await postChat(localSlow)).text())
+    expect(slowErr.type).toBe('timeout')
+    expect(slowErr.message).toContain('qoder local timeout:')
+    expect(slowErr.message).not.toContain('(http 408)')
+    // Even a 500s threshold must not match /\b5\d\d\b/ in pi-ai's classifier.
+    expect(slowErr.message).not.toMatch(/\b5\d\d\b/u)
+
+    // A genuine upstream HTTP 408 still reports upstream timeout (http 408).
+    const upstream408 = await startShim(() => ({
+      ok: false,
+      status: 408,
+      kind: 'timeout',
+      message: 'Qoder upstream service returned HTTP 408.',
+    }))
+    const upRes = await postChat(upstream408)
+    expect(upRes.status).toBe(408)
+    const upBody = await upRes.json() as { error: { type: string, message: string } }
+    expect(upBody.error.message).toContain('qoder upstream timeout (http 408):')
+  })
+
   it('rounds a sub-second hint up to a whole second', async () => {
     const harness = await startShim(() => ({
       ok: false,

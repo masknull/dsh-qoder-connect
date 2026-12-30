@@ -398,6 +398,9 @@ describe('kindFromQoderFailure and classifyUpstreamError', () => {
     // report SERVER for a stalled request.
     expect(kindFromQoderFailure({ code: 'TIMEOUT' })).toBe('timeout')
     expect(kindFromQoderFailure({ code: 'TIMEOUT', status: 408 })).toBe('timeout')
+    expect(kindFromQoderFailure({ code: 'TIMEOUT', status: 403 })).toBe('timeout')
+    expect(classifyUpstreamError(403, '{"code":"10408","message":"Request timed out"}')).toBe('timeout')
+    expect(classifyUpstreamError(500, '{"code":"10408","message":"Request timed out"}')).toBe('timeout')
     expect(kindFromQoderFailure({ code: 'SERVER', status: 502 })).toBe('server')
     // 408, not 504: pi-ai tests /\b5\d\d\b/ *before* its timeout test, so a 5xx
     // status would read as SERVER no matter what the wording says.
